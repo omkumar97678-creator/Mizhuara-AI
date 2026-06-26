@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE SECURITY PRIMITIVES AND HELPER FUNCTIONS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Profile Schema Validation Blueprint
+    function isValidProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName'])
+        && data.keys().size() <= 6
+        && data.userId is string
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && (!('sassinessLevel' in data) || (data.sassinessLevel is number && data.sassinessLevel >= 1 && data.sassinessLevel <= 10))
+        && (!('playfulnessLevel' in data) || (data.playfulnessLevel is number && data.playfulnessLevel >= 1 && data.playfulnessLevel <= 10))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64));
+    }
+
+    // Memory Schema Validation Blueprint
+    function isValidMemory(data) {
+      return data.keys().hasAll(['id', 'userId', 'key', 'value', 'category', 'createdAt'])
+        && data.keys().size() == 6
+        && data.id is string
+        && data.userId is string
+        && data.key is string
+        && data.key.size() <= 200
+        && data.value is string
+        && data.value.size() <= 2000
+        && data.category is string
+        && data.category in ['preference', 'fact', 'goal', 'emotion']
+        && data.createdAt is string
+        && data.createdAt.size() <= 64;
+    }
+
+    // Conversation Schema Validation Blueprint
+    function isValidConversation(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'startedAt', 'lastActiveAt'])
+        && data.keys().size() == 5
+        && data.id is string
+        && data.userId is string
+        && data.title is string
+        && data.title.size() <= 200
+        && data.startedAt is string
+        && data.startedAt.size() <= 64
+        && data.lastActiveAt is string
+        && data.lastActiveAt.size() <= 64;
+    }
+
+    // Message Schema Validation Blueprint
+    function isValidMessage(data) {
+      return data.keys().hasAll(['id', 'conversationId', 'userId', 'role', 'transcript', 'createdAt'])
+        && data.keys().size() == 6
+        && data.id is string
+        && data.conversationId is string
+        && data.userId is string
+        && data.role is string
+        && data.role in ['user', 'assistant']
+        && data.transcript is string
+        && data.transcript.size() <= 4000
+        && data.createdAt is string
+        && data.createdAt.size() <= 64;
+    }
+
+    // --- SECURED COLLECTIONS RULES MATCHERS ---
+
+    // profiles Collection
+    match /profiles/{userId} {
+      allow get: if !isSignedIn();
+      allow get: if isSignedIn() && userId == request.auth.uid;
+      
+      allow create: if !isSignedIn() && isValidProfile(request.resource.data);
+      allow create: if isSignedIn() && userId == request.auth.uid && isValidProfile(request.resource.data);
+      
+      allow update: if !isSignedIn() && isValidProfile(request.resource.data);
+      allow update: if isSignedIn() && userId == request.auth.uid && isValidProfile(request.resource.data);
+      
+      allow delete: if !isSignedIn();
+      allow delete: if isSignedIn() && userId == request.auth.uid;
+    }
+
+    // memories Collection
+    match /memories/{memoryId} {
+      allow get, list: if !isSignedIn();
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      allow create: if !isSignedIn() && isValidMemory(request.resource.data);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && isValidMemory(request.resource.data);
+      
+      allow update: if !isSignedIn() && isValidMemory(request.resource.data);
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid && isValidMemory(request.resource.data);
+      
+      allow delete: if !isSignedIn();
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // conversations Collection
+    match /conversations/{conversationId} {
+      allow get, list: if !isSignedIn();
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      allow create: if !isSignedIn() && isValidConversation(request.resource.data);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && isValidConversation(request.resource.data);
+      
+      allow update: if !isSignedIn() && isValidConversation(request.resource.data);
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid && isValidConversation(request.resource.data);
+      
+      allow delete: if !isSignedIn();
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      // subcollection: messages
+      match /messages/{messageId} {
+        allow get, list: if !isSignedIn();
+        allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        
+        allow create: if !isSignedIn() && isValidMessage(request.resource.data);
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && isValidMessage(request.resource.data);
+        
+        allow update: if !isSignedIn() && isValidMessage(request.resource.data);
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid && isValidMessage(request.resource.data);
+        
+        allow delete: if !isSignedIn();
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      }
+    }
+  }
+}

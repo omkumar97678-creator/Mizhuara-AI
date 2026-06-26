@@ -1,0 +1,6 @@
+{
+  "name": "Rem",
+  "description": "Your Personal AI Companion with persistent per-user database memory and sleek, interactive visualizer.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

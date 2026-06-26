@@ -1,0 +1,76 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "User profile configurations",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "sassinessLevel": { "type": "number" },
+        "playfulnessLevel": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName"]
+    },
+    "Memory": {
+      "title": "Memory",
+      "description": "Mizuhara's learned preferences, goals, and facts about the user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "key": { "type": "string" },
+        "value": { "type": "string" },
+        "category": { "type": "string", "enum": ["preference", "fact", "goal", "emotion"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "key", "value", "category", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Active conversational dialogue sessions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "startedAt", "lastActiveAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Saved transcript text for user or assistant voice turn",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "transcript": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "conversationId", "userId", "role", "transcript", "createdAt"]
+    }
+  },
+  "firestore": {
+    "profiles/{userId}": {
+      "schema": "Profile",
+      "description": "User profiles, mapped directly by Firebase Auth User ID"
+    },
+    "memories/{memoryId}": {
+      "schema": "Memory",
+      "description": "Individual memories stored by Mizuhara about a user"
+    },
+    "conversations/{conversationId}": {
+      "schema": "Conversation",
+      "description": "Chat conversations started by the user"
+    },
+    "conversations/{conversationId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Individual messages/transcripts for a specific conversation"
+    }
+  }
+}
